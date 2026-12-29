@@ -15,10 +15,8 @@ import * as s from "./schemas";
 
 const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 
-export const overview: RequestHandler = async (req, res) => {
-  const { mode } = query(req, z.object({ mode: s.mode }));
-  const isDemo = mode === "demo";
-  const where = { isDemo, status: { not: "ARCHIVED" } } satisfies Prisma.BusinessWhereInput;
+export const overview: RequestHandler = async (_req, res) => {
+  const where = { status: { not: "ARCHIVED" } } satisfies Prisma.BusinessWhereInput;
   const WEEKS = 12;
   const monday = new Date();
   monday.setUTCHours(0, 0, 0, 0);
@@ -32,7 +30,7 @@ export const overview: RequestHandler = async (req, res) => {
     prisma.business.findMany({ where: { ...where, createdAt: { gte: since } }, select: { createdAt: true, opportunityType: true } }),
     prisma.business.findMany({ where, include: dto.rowInclude, orderBy: { createdAt: "desc" }, take: 6 }),
     prisma.business.findMany({ where: { ...where, score: { gte: 50 }, status: { in: ["NEW", "REVIEWING", "READY"] } }, include: dto.rowInclude, orderBy: { score: "desc" }, take: 4 }),
-    prisma.researchJob.findMany({ where: { isDemo }, include: dto.jobInclude, orderBy: { createdAt: "desc" }, take: 6 }),
+    prisma.researchJob.findMany({ include: dto.jobInclude, orderBy: { createdAt: "desc" }, take: 6 }),
   ]);
   const slices = (rows: { key: string | null; n: number }[], none: string): Slice[] => {
     const sorted = rows.map((r) => ({ key: r.key ?? "", label: r.key ?? none, count: r.n })).sort((a, b) => Number(!a.key) - Number(!b.key) || b.count - a.count);
@@ -52,11 +50,10 @@ export const overview: RequestHandler = async (req, res) => {
 };
 
 export const globalSearch: RequestHandler = async (req, res) => {
-  const { q, mode } = query(req, z.object({ mode: s.mode, q: z.string().trim().min(2).max(100) }));
-  const isDemo = mode === "demo";
+  const { q } = query(req, z.object({ q: z.string().trim().min(2).max(100) }));
   const [businesses, people] = await Promise.all([
-    prisma.business.findMany({ where: { isDemo, OR: [{ name: contains(q) }, { industry: contains(q) }, { city: contains(q) }, { website: { domain: contains(q) } }] }, orderBy: { score: "desc" }, take: 6, select: { id: true, name: true, industry: true, city: true, score: true } }),
-    prisma.decisionMaker.findMany({ where: { business: { isDemo }, OR: [{ fullName: contains(q) }, { designation: contains(q) }] }, take: 4, select: { id: true, fullName: true, designation: true, business: { select: { id: true, name: true } } } }),
+    prisma.business.findMany({ where: { OR: [{ name: contains(q) }, { industry: contains(q) }, { city: contains(q) }, { website: { domain: contains(q) } }] }, orderBy: { score: "desc" }, take: 6, select: { id: true, name: true, industry: true, city: true, score: true } }),
+    prisma.decisionMaker.findMany({ where: { OR: [{ fullName: contains(q) }, { designation: contains(q) }] }, take: 4, select: { id: true, fullName: true, designation: true, business: { select: { id: true, name: true } } } }),
   ]);
   res.json({ businesses, people });
 };
@@ -64,12 +61,12 @@ export const globalSearch: RequestHandler = async (req, res) => {
 export const findings: RequestHandler = async (req, res) => {
   const f = query(req, s.findingQuery);
   const where: Prisma.PainPointWhereInput = {
-    business: { isDemo: f.mode === "demo", status: { not: "ARCHIVED" } }, ...(f.service && { service: f.service }), ...(f.confidence && { confidence: f.confidence }), ...(f.category && { category: f.category }), status: f.status ?? { not: "DISMISSED" },
+    business: { status: { not: "ARCHIVED" } }, ...(f.service && { service: f.service }), ...(f.confidence && { confidence: f.confidence }), ...(f.category && { category: f.category }), status: f.status ?? { not: "DISMISSED" },
     ...(f.q && { OR: [{ observation: contains(f.q) }, { problem: contains(f.q) }, { business: { name: contains(f.q) } }] }),
   };
   const [rows, total, categories] = await Promise.all([
     prisma.painPoint.findMany({ where, include: dto.findingInclude, orderBy: [{ severity: "desc" }, { confidence: "desc" }, { createdAt: "desc" }, { id: "asc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize }),
-    prisma.painPoint.count({ where }), prisma.painPoint.findMany({ where: { business: { isDemo: f.mode === "demo" } }, distinct: ["category"], select: { category: true }, orderBy: { category: "asc" } }),
+    prisma.painPoint.count({ where }), prisma.painPoint.findMany({ distinct: ["category"], select: { category: true }, orderBy: { category: "asc" } }),
   ]);
   res.json({ items: rows.map(dto.toFinding), total, page: f.page, pageSize: f.pageSize, categories: categories.map((c) => c.category) });
 };
@@ -84,7 +81,7 @@ export const setFindingStatus: RequestHandler = async (req, res) => {
 export const people: RequestHandler = async (req, res) => {
   const f = query(req, s.peopleQuery);
   const where: Prisma.DecisionMakerWhereInput = {
-    business: { isDemo: f.mode === "demo", status: { not: "ARCHIVED" } }, ...(f.confirmed && { isConfirmed: f.confirmed === "yes" }),
+    business: { status: { not: "ARCHIVED" } }, ...(f.confirmed && { isConfirmed: f.confirmed === "yes" }),
     ...(f.q && { OR: [{ fullName: contains(f.q) }, { designation: contains(f.q) }, { business: { name: contains(f.q) } }] }),
   };
   const [rows, total] = await Promise.all([
@@ -96,7 +93,6 @@ export const people: RequestHandler = async (req, res) => {
 export const addPerson: RequestHandler = async (req, res) => {
   const input = body(req, s.newPerson);
   const b = await getBusiness(s.id.parse(req.params.id));
-  if (b.isDemo) throw conflict("Demo records can't hold real people.");
   const nameKey = slug(input.fullName);
   if (await prisma.decisionMaker.findUnique({ where: { businessId_nameKey: { businessId: b.id, nameKey } } })) throw conflict("This person is already listed for the business.");
   await prisma.decisionMaker.create({ data: { ...input, nameKey, businessId: b.id, provenance: "MANUAL", isConfirmed: true } });
@@ -119,7 +115,6 @@ export const removePerson: RequestHandler = async (req, res) => {
 async function livePerson(personId: string) {
   const d = await prisma.decisionMaker.findUnique({ where: { id: personId }, include: { business: true } });
   if (!d) throw notFound("Person");
-  if (d.business.isDemo) throw conflict("Demo contacts are fictional, so checks are off for them.");
   return d;
 }
 const queueCheck = (c: { id: string; email: string }, businessId: string, userId: string) => enqueue({ type: "CONTACT_VERIFICATION", title: `Contact check for ${c.email}`, userId, businessId, payload: { contactId: c.id }, activeKey: `contact:${c.id}` });
@@ -157,8 +152,8 @@ export const removeContact: RequestHandler = async (req, res) => {
 };
 
 export const recommendations: RequestHandler = async (req, res) => {
-  const f = query(req, z.object({ mode: s.mode, service: s.service.optional(), q: z.string().trim().max(200).optional(), ...s.page }));
-  const where: Prisma.SolutionRecommendationWhereInput = { business: { isDemo: f.mode === "demo", status: { not: "ARCHIVED" }, ...(f.q && { name: contains(f.q) }) }, ...(f.service && { primaryService: f.service }) };
+  const f = query(req, z.object({ service: s.service.optional(), q: z.string().trim().max(200).optional(), ...s.page }));
+  const where: Prisma.SolutionRecommendationWhereInput = { business: { status: { not: "ARCHIVED" }, ...(f.q && { name: contains(f.q) }) }, ...(f.service && { primaryService: f.service }) };
   const [rows, total] = await Promise.all([
     prisma.solutionRecommendation.findMany({ where, include: { business: { include: dto.rowInclude } }, orderBy: [{ business: { score: "desc" } }, { id: "asc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize }),
     prisma.solutionRecommendation.count({ where }),
@@ -167,8 +162,8 @@ export const recommendations: RequestHandler = async (req, res) => {
 };
 
 export const comparisons: RequestHandler = async (req, res) => {
-  const f = query(req, z.object({ mode: s.mode, q: z.string().trim().max(200).optional(), ...s.page }));
-  const where: Prisma.BusinessWhereInput = { isDemo: f.mode === "demo", status: { not: "ARCHIVED" }, website: { isNot: null }, ...(f.q && { name: contains(f.q) }) };
+  const f = query(req, z.object({ q: z.string().trim().max(200).optional(), ...s.page }));
+  const where: Prisma.BusinessWhereInput = { status: { not: "ARCHIVED" }, website: { isNot: null }, ...(f.q && { name: contains(f.q) }) };
   const [rows, total] = await Promise.all([
     prisma.business.findMany({ where, include: { ...dto.rowInclude, _count: { select: { competitors: true } }, competitorAnalyses: { orderBy: { createdAt: "desc" }, take: 1 } }, orderBy: [{ competitorAnalyses: { _count: "desc" } }, { score: "desc" }, { id: "asc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize }),
     prisma.business.count({ where }),

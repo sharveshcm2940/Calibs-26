@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { SOURCE_LABEL } from "@onesash/shared";
-import type { Candidate, DataMode, OpportunityType, ServiceKey, SourceKey, CompanySize } from "@onesash/shared";
-import { conflict, notFound } from "../lib/errors";
+import type { Candidate, OpportunityType, ServiceKey, SourceKey, CompanySize } from "@onesash/shared";
+import { notFound } from "../lib/errors";
 import { prisma } from "../lib/prisma";
 import { dedupeKey, domainOf, normaliseUrl, sha } from "../lib/text";
 import { providers } from "../research/providers";
@@ -28,7 +28,7 @@ export async function saveBusiness(input: NewBusiness, userId: string) {
   return prisma.$transaction(async (tx) => {
     const source = await leadSource(tx, input.source);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
-    const existing = await tx.business.findUnique({ where: { dedupeKey_isDemo: { dedupeKey: key, isDemo: false } } });
+    const existing = await tx.business.findUnique({ where: { dedupeKey: key } });
     const business = existing ?? (await tx.business.create({
       data: {
         dedupeKey: key, name: input.name, entityType: input.entityType, industry: input.industry, city: input.city, size: input.size, address: input.address, phone: input.phone, opportunityType: input.opportunityType,
@@ -58,12 +58,11 @@ export function manualRecord(url: string, evidence: string) {
 }
 
 export interface BusinessFilters {
-  mode: DataMode; q?: string; industry?: string; city?: string; service?: ServiceKey; band?: Prisma.EnumScoreBandFilter["equals"]; type?: OpportunityType; size?: CompanySize;
+  q?: string; industry?: string; city?: string; service?: ServiceKey; band?: Prisma.EnumScoreBandFilter["equals"]; type?: OpportunityType; size?: CompanySize;
   source?: SourceKey; status?: Prisma.EnumPipelineStatusFilter["equals"]; researched?: "yes" | "no"; sort: "score" | "recent" | "name" | "confidence" | "value"; page: number; pageSize: number;
 }
 export function whereFor(f: Omit<BusinessFilters, "sort" | "page" | "pageSize">): Prisma.BusinessWhereInput {
   return {
-    isDemo: f.mode === "demo",
     ...(f.q && { OR: [{ name: { contains: f.q, mode: "insensitive" } }, { industry: { contains: f.q, mode: "insensitive" } }, { city: { contains: f.q, mode: "insensitive" } }, { website: { domain: { contains: f.q, mode: "insensitive" } } }, { discoveries: { some: { evidenceText: { contains: f.q, mode: "insensitive" } } } }] }),
     ...(f.industry && { industry: f.industry }), ...(f.city && { city: f.city }), ...(f.service && { primaryService: f.service }), ...(f.band && { band: f.band }),
     ...(f.type && { opportunityType: f.type }), ...(f.size && { size: f.size }), ...(f.source && { discoveries: { some: { source: { key: f.source } } } }),
@@ -76,10 +75,9 @@ export async function getBusiness(id: string) {
   if (!b) throw notFound("Business");
   return b;
 }
-/** Demo records are fictional, so research and contact checks must never run against them. */
-export async function getLiveBusiness(id: string) {
+/** Loads what the research and comparison requests need to check before queueing. */
+export async function getResearchable(id: string) {
   const b = await prisma.business.findUnique({ where: { id }, include: { website: true, _count: { select: { competitors: true } } } });
   if (!b) throw notFound("Business");
-  if (b.isDemo) throw conflict("Demo records are fictional, so live research is off for them.");
   return b;
 }

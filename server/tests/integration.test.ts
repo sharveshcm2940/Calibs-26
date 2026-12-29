@@ -46,7 +46,7 @@ describe("access", () => {
   });
   it("limits admin actions", async () => {
     expect((await member.post("/api/team").send({ name: "X", email: "x@test.example", password: PW, role: "ADMIN" })).status).toBe(403);
-    expect((await member.post("/api/demo")).status).toBe(403);
+    expect((await member.delete("/api/businesses/00000000-0000-4000-8000-000000000000")).status).toBe(403);
   });
   it("ends sessions when an account is deactivated", async () => {
     const { body } = await admin.post("/api/team").send({ name: "Temp", email: "temp@test.example", password: PW, role: "MEMBER" });
@@ -168,21 +168,5 @@ describe("discovery", () => {
     expect(await fail(got[0]!, "x", false)).toBe(false);
     expect(await claim()).toBeNull();
     await prisma.researchJob.delete({ where: { id: got[0]!.id } });
-  });
-});
-
-describe("demo workspace", () => {
-  it("stays separate from live data and cannot be researched", async () => {
-    const before = (await admin.get("/api/overview?mode=live")).body.metrics.total;
-    expect((await admin.post("/api/demo")).status).toBe(201);
-    expect((await admin.post("/api/demo")).status).toBe(409);
-    expect((await admin.get("/api/overview?mode=live")).body.metrics.total).toBe(before);
-    const demo = (await admin.get("/api/businesses?mode=demo&pageSize=50&status=")).body;
-    expect(demo.items.length).toBeGreaterThan(8);
-    expect(demo.items.every((b: { isDemo: boolean; source: { provenance: string } }) => b.isDemo && b.source.provenance === "DEMO")).toBe(true);
-    expect((await admin.post(`/api/businesses/${demo.items[0].id}/research`).send({})).status).toBe(409);
-    for (const p of ["findings", "people", "recommendations", "comparisons", "jobs", "activity"]) expect((await admin.get(`/api/${p}?mode=demo`)).status, p).toBe(200);
-    expect((await admin.delete("/api/demo")).status).toBe(204);
-    expect((await admin.get("/api/businesses?mode=demo")).body.total).toBe(0);
   });
 });

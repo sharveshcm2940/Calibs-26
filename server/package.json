@@ -14,8 +14,6 @@
     "db:migrate": "node --env-file=../.env ../node_modules/prisma/build/index.js migrate dev",
     "db:deploy": "node --env-file-if-exists=../.env ../node_modules/prisma/build/index.js migrate deploy",
     "user:create": "tsx --env-file=../.env src/cli.ts user:create",
-    "demo:load": "tsx --env-file=../.env src/cli.ts demo:load",
-    "demo:clear": "tsx --env-file=../.env src/cli.ts demo:clear",
     "postinstall": "prisma generate"
   },
   "devDependencies": {

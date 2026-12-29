@@ -8,7 +8,7 @@ import { dedupeKey, domainOf } from "../lib/text";
 import { body, query } from "../middleware/http";
 import { enqueue } from "../jobs/queue";
 import { log } from "../services/activity";
-import { getBusiness, getLiveBusiness, leadSource, manualRecord, saveBusiness, whereFor, type BusinessFilters } from "../services/businesses";
+import { getBusiness, getResearchable, leadSource, manualRecord, saveBusiness, whereFor, type BusinessFilters } from "../services/businesses";
 import { asSnapshot, recompute } from "../services/intelligence";
 import * as dto from "../services/serialize";
 import * as s from "./schemas";
@@ -27,12 +27,10 @@ export const list: RequestHandler = async (req, res) => {
   res.json({ items: items.map(dto.toRow), total, page: f.page, pageSize: f.pageSize });
 };
 
-export const facets: RequestHandler = async (req, res) => {
-  const { mode } = query(req, z.object({ mode: s.mode }));
-  const isDemo = mode === "demo";
+export const facets: RequestHandler = async (_req, res) => {
   const [industries, cities] = await Promise.all([
-    prisma.business.findMany({ where: { isDemo, industry: { not: null } }, distinct: ["industry"], select: { industry: true }, orderBy: { industry: "asc" } }),
-    prisma.business.findMany({ where: { isDemo, city: { not: null } }, distinct: ["city"], select: { city: true }, orderBy: { city: "asc" }, take: 300 }),
+    prisma.business.findMany({ where: { industry: { not: null } }, distinct: ["industry"], select: { industry: true }, orderBy: { industry: "asc" } }),
+    prisma.business.findMany({ where: { city: { not: null } }, distinct: ["city"], select: { city: true }, orderBy: { city: "asc" }, take: 300 }),
   ]);
   res.json({ industries: industries.map((i) => i.industry), cities: cities.map((c) => c.city) });
 };
@@ -81,7 +79,7 @@ export const update: RequestHandler = async (req, res) => {
     let key = b.dedupeKey;
     const nextSite = website === undefined ? (b.website?.url ?? null) : website;
     if (b.entityType === "ORGANISATION" || nextSite) key = dedupeKey({ name: input.name ?? b.name, city: input.city === undefined ? b.city : input.city, website: nextSite });
-    if (key !== b.dedupeKey && (await tx.business.findUnique({ where: { dedupeKey_isDemo: { dedupeKey: key, isDemo: b.isDemo } } }))) throw conflict("Another record already uses this website or name and city.");
+    if (key !== b.dedupeKey && (await tx.business.findUnique({ where: { dedupeKey: key } }))) throw conflict("Another record already uses this website or name and city.");
     await tx.business.update({ where: { id: b.id }, data: { ...input, dedupeKey: key, ...(nextSite && { entityType: "ORGANISATION" }) } });
     if (website !== undefined && website !== (b.website?.url ?? null)) {
       // Findings belong to the old site, so they are removed with it.
@@ -108,7 +106,6 @@ export const remove: RequestHandler = async (req, res) => {
 export const addDiscovery: RequestHandler = async (req, res) => {
   const input = body(req, s.newDiscovery);
   const b = await getBusiness(s.id.parse(req.params.id));
-  if (b.isDemo) throw conflict("Demo records can't take real sources.");
   const { source, ...record } = manualRecord(input.sourceUrl, input.evidence);
   const lead = await leadSource(prisma, source);
   const data = { ...record, sourceId: lead.id, evidenceText: input.evidence, opportunityType: input.opportunityType, requestedService: input.requestedService, reliability: lead.reliability, provenance: "MANUAL" as const };
@@ -122,14 +119,14 @@ export const addDiscovery: RequestHandler = async (req, res) => {
 const jobBody = z.object({ force: z.boolean().default(false) });
 export const research: RequestHandler = async (req, res) => {
   const { force } = body(req, jobBody);
-  const b = await getLiveBusiness(s.id.parse(req.params.id));
+  const b = await getResearchable(s.id.parse(req.params.id));
   if (!b.website) throw conflict("Add a website before starting research.");
   const job = await enqueue({ type: "BUSINESS_RESEARCH", title: `Research on ${b.name}`, userId: req.user!.id, businessId: b.id, payload: { force }, activeKey: `research:${b.id}` });
   res.status(202).json({ jobId: job.id });
 };
 export const compare: RequestHandler = async (req, res) => {
   const { force } = body(req, jobBody);
-  const b = await getLiveBusiness(s.id.parse(req.params.id));
+  const b = await getResearchable(s.id.parse(req.params.id));
   if (!b.website) throw conflict("Add the prospect's website before comparing it.");
   if (!b._count.competitors) throw conflict("Add at least one competitor first.");
   const job = await enqueue({ type: "COMPETITOR_ANALYSIS", title: `Competitor analysis for ${b.name}`, userId: req.user!.id, businessId: b.id, payload: { force }, activeKey: `compare:${b.id}` });
@@ -137,7 +134,7 @@ export const compare: RequestHandler = async (req, res) => {
 };
 export const addCompetitor: RequestHandler = async (req, res) => {
   const input = body(req, z.object({ name: s.text(120, "Name"), url: s.url("Website"), basis: s.text(300, "Reason") }));
-  const b = await getLiveBusiness(s.id.parse(req.params.id));
+  const b = await getResearchable(s.id.parse(req.params.id));
   if (b._count.competitors >= 4) throw conflict("Compare up to four competitors at a time.");
   const domain = domainOf(input.url);
   if (domain === b.website?.domain) throw conflict("That is the prospect's own website.");
@@ -147,15 +144,14 @@ export const addCompetitor: RequestHandler = async (req, res) => {
 /** Suggests other saved businesses in the same industry and city. It does not claim that they compete. */
 export const suggestCompetitors: RequestHandler = async (req, res) => {
   const b = await getBusiness(s.id.parse(req.params.id));
-  if (b.isDemo || !b.industry) return void res.json([]);
+  if (!b.industry) return void res.json([]);
   const taken = await prisma.competitor.findMany({ where: { businessId: b.id }, select: { domain: true } });
-  const rows = await prisma.business.findMany({ where: { isDemo: false, id: { not: b.id }, industry: b.industry, ...(b.city && { city: b.city }), website: { is: { domain: { notIn: taken.map((t) => t.domain) } } } }, include: { website: true }, take: 5, orderBy: { researchConfidence: "desc" } });
+  const rows = await prisma.business.findMany({ where: { id: { not: b.id }, industry: b.industry, ...(b.city && { city: b.city }), website: { is: { domain: { notIn: taken.map((t) => t.domain) } } } }, include: { website: true }, take: 5, orderBy: { researchConfidence: "desc" } });
   res.json(rows.map((r) => ({ name: r.name, url: r.website!.url, basis: `Saved here in the same industry${b.city ? " and city" : ""}` })));
 };
 export const removeCompetitor: RequestHandler = async (req, res) => {
-  const c = await prisma.competitor.findUnique({ where: { id: s.id.parse(req.params.id) }, include: { business: true } });
+  const c = await prisma.competitor.findUnique({ where: { id: s.id.parse(req.params.id) } });
   if (!c) throw notFound("Competitor");
-  if (c.business.isDemo) throw conflict("Demo records can't be edited this way.");
   await prisma.$transaction([prisma.competitor.delete({ where: { id: c.id } }), prisma.competitorAnalysis.deleteMany({ where: { businessId: c.businessId } })]);
   await recompute(c.businessId);
   res.status(204).end();

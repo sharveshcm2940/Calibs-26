@@ -5,12 +5,10 @@ import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useOverview } from "../api/hooks";
 import { BusinessTable } from "../components/business/BusinessTable";
-import { DemoLink, DemoOffer } from "../components/business/DemoOffer";
 import { AddBusiness } from "../components/business/forms";
 import { JobTag, Score, ServiceTag, TYPE_COLOR } from "../components/business/marks";
 import { Button, ButtonLink, Empty, ErrorState, PageHead, Panel, PanelHead, Skeleton } from "../components/ui/core";
 import { ago, cx, money, plural, useTitle } from "../lib/format";
-import { useMode } from "../lib/mode";
 
 const wk = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -57,13 +55,12 @@ const Split = ({ children, cols }: { children: ReactNode; cols: string }) => <di
 export default function Overview() {
   useTitle("Overview");
   const { data: d, error, refetch } = useOverview();
-  const { mode } = useMode();
   const [adding, setAdding] = useState(false);
   const head = <PageHead title="Overview" note="What has been found, what is worth attention, and what is being researched."><Button icon={Plus} onClick={() => setAdding(true)}>Add business</Button><ButtonLink to="/radar" variant="primary">Find opportunities</ButtonLink></PageHead>;
   const dialog = adding && <AddBusiness onClose={() => setAdding(false)} />;
   if (error) return <>{head}<Panel><ErrorState error={error} retry={() => void refetch()} /></Panel>{dialog}</>;
   if (!d) return <>{head}<div className="space-y-5" role="status" aria-label="Loading"><Skeleton className="h-28 rounded-lg" /><div className="grid gap-5 lg:grid-cols-3"><Skeleton className="h-80 rounded-lg lg:col-span-2" /><Skeleton className="h-80 rounded-lg" /></div></div></>;
-  if (!d.metrics.total) return <>{head}<Panel>{mode === "demo" ? <DemoOffer /> : <Empty title="No opportunities yet" action={<><ButtonLink to="/radar" variant="primary">Find opportunities</ButtonLink><DemoLink /></>}>Search a connected source, or add a business you already know. Figures and charts appear here once there is real data.</Empty>}</Panel>{dialog}</>;
+  if (!d.metrics.total) return <>{head}<Panel><Empty title="No opportunities yet" action={<ButtonLink to="/radar" variant="primary">Find opportunities</ButtonLink>}>Search a connected source, or add a business you already know. Figures and charts appear here once there is real data.</Empty></Panel>{dialog}</>;
   const m = d.metrics;
   return (
     <>{head}<div className="space-y-5">

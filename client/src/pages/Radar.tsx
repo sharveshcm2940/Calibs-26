@@ -5,12 +5,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useSearch, useSources, useWrite } from "../api/hooks";
 import { BusinessList } from "../components/business/BusinessList";
-import { DemoLink } from "../components/business/DemoOffer";
 import { AddBusiness } from "../components/business/forms";
 import { ServiceTag, SourceLink, TypeMark } from "../components/business/marks";
 import { Button, ButtonLink, Empty, ErrorState, Field, Input, PageHead, Panel, PanelHead, Select, SkeletonRows, Tag, toOptions } from "../components/ui/core";
 import { ago, cx, plural, useFilters, useTitle } from "../lib/format";
-import { useMode } from "../lib/mode";
 
 const EXAMPLES = ["Construction companies in Chennai that may need project management automation", "Startups looking for SaaS development", "Businesses publicly requesting SEO services", "Manufacturers looking for inventory management software"];
 const blank = { industry: "", location: "", service: "", size: "", keywords: "", problem: "", intent: "ANY" };
@@ -91,14 +89,13 @@ function Results({ id }: { id: string }) {
 export default function Radar() {
   useTitle("Opportunity Radar");
   const { values } = useFilters();
-  const { mode, setMode } = useMode();
   const [adding, setAdding] = useState(false);
   return (
     <><PageHead title="Opportunity Radar" note="Search permitted public sources, review what they return, and save only what is worth researching."><Button icon={Plus} onClick={() => setAdding(true)}>Add from a link</Button></PageHead>
       {values.search ? <Results key={values.search} id={values.search} /> : <div className="space-y-5">
-        {mode === "demo" ? <Panel><Empty title="Searching is off in the demo" action={<Button variant="primary" onClick={() => setMode("live")}>Switch to live data</Button>}>Searches contact real sources, so they run in the live workspace only.</Empty></Panel> : <Composer />}
+        <Composer />
         <h2 className="pt-3 text-xl">Saved discoveries</h2>
-        <BusinessList view="discovery" defaultSort="recent" empty={<Empty title="Nothing saved yet" action={<DemoLink />}>Run a search above and save the results you want to research.</Empty>} />
+        <BusinessList view="discovery" defaultSort="recent" empty={<Empty title="Nothing saved yet">Run a search above and save the results you want to research.</Empty>} />
       </div>}
       {adding && <AddBusiness onClose={() => setAdding(false)} />}</>
   );

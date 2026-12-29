@@ -1,7 +1,6 @@
 import type * as C from "./constants";
 import type { WebsiteSnapshot } from "./snapshot";
 
-export type DataMode = "live" | "demo";
 export interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
 
 export interface UserDto { id: string; email: string; name: string; role: "ADMIN" | "MEMBER"; isActive: boolean; createdAt: string }
@@ -11,7 +10,7 @@ export interface BusinessRow {
   status: C.PipelineStatus; opportunityType: C.OpportunityType; score: number; band: C.ScoreBand;
   components: { key: string; points: number; maxPoints: number }[];
   buyingPotential: C.Level | null; researchConfidence: number; primaryService: C.ServiceKey | null;
-  estimatedValue: number | null; domain: string | null; lastResearchedAt: string | null; createdAt: string; isDemo: boolean;
+  estimatedValue: number | null; domain: string | null; lastResearchedAt: string | null; createdAt: string;
   source: { key: C.SourceKey; url: string; reliability: C.Reliability; provenance: C.Provenance; discoveredAt: string; evidence: string } | null;
 }
 
@@ -51,7 +50,7 @@ export interface ScoreDto {
   engineVersion: string; createdAt: string; components: { key: C.ScoreComponentKey; points: number; maxPoints: number; reasons: string[] }[];
 }
 export interface JobDto {
-  id: string; type: C.JobType; status: C.JobStatus; title: string; error: string | null; attempts: number; maxAttempts: number; isDemo: boolean;
+  id: string; type: C.JobType; status: C.JobStatus; title: string; error: string | null; attempts: number; maxAttempts: number;
   business: { id: string; name: string } | null; requestedBy: string | null; createdAt: string; startedAt: string | null; finishedAt: string | null; resultSummary: string | null;
 }
 export interface BusinessDetail extends BusinessRow {

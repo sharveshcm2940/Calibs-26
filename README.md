@@ -11,7 +11,6 @@ npm install
 cp .env.example .env
 npm run db:deploy          # create the tables
 npm run user:create        # create the first administrator
-npm run demo:load          # optional: fictional demo workspace
 npm run dev                # API, worker and web app
 ```
 
@@ -26,7 +25,6 @@ Open http://localhost:5173. There is no public sign-up. Administrators add teamm
 | `npm start` / `npm run worker` | Run the production API (which also serves the web app) and the worker |
 | `npm run typecheck` / `npm test` | Checks. Tests need a database whose name contains `test`: set `TEST_DATABASE_URL`, or create `onesash_test` |
 | `npm run db:migrate` | Create a migration after a schema change |
-| `npm run demo:load` / `npm run demo:clear` | Manage the demo workspace |
 
 ## Production
 

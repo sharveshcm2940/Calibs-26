@@ -51,7 +51,7 @@ export async function recompute(businessId: string, outer?: Tx, now = new Date()
     const first = await providers.solution.match({ ...base, hasRelevantContact: false });
     const hasRelevantContact = !!first && b.decisionMakers.some((d) => d.isConfirmed && relevanceOf(d.designation, first.primaryService).level === "HIGH");
     const match = first && hasRelevantContact ? await providers.solution.match({ ...base, hasRelevantContact }) : first;
-    const provenance = b.isDemo ? "DEMO" : providers.solution.provenance ?? b.website?.provenance ?? "MANUAL";
+    const provenance = providers.solution.provenance ?? b.website?.provenance ?? "MANUAL";
     if (match) {
       const data = { ...match, additionalServices: json(match.additionalServices), serviceWeights: json(match.serviceWeights), provider: providers.solution.name, kind: providers.solution.kind, provenance } as const;
       await tx.solutionRecommendation.upsert({ where: { businessId }, create: { businessId, ...data }, update: data });

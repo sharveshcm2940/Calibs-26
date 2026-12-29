@@ -2,7 +2,6 @@ import type { Prisma } from "@prisma/client";
 import type { RequestHandler } from "express";
 import type { DiscoveryQuery, DiscoveryResult, SearchDto, SourceDto } from "@onesash/shared";
 import { z } from "zod";
-import { clearDemo, loadDemo } from "../demo/load";
 import { enqueue } from "../jobs/queue";
 import { badRequest, conflict, notFound } from "../lib/errors";
 import { prisma } from "../lib/prisma";
@@ -37,7 +36,7 @@ export const getSearch: RequestHandler = async (req, res) => {
   const result = job.result as unknown as DiscoveryResult | null;
   if (result) {
     const keys = result.candidates.map(keyFor);
-    const saved = new Map((await prisma.business.findMany({ where: { isDemo: false, dedupeKey: { in: keys } }, select: { id: true, dedupeKey: true } })).map((b) => [b.dedupeKey, b.id]));
+    const saved = new Map((await prisma.business.findMany({ where: { dedupeKey: { in: keys } }, select: { id: true, dedupeKey: true } })).map((b) => [b.dedupeKey, b.id]));
     result.candidates.forEach((c, i) => { c.savedBusinessId = saved.get(keys[i]!); });
   }
   res.json({ job: toJob(job), query: job.payload as unknown as DiscoveryQuery, result } satisfies SearchDto);
@@ -54,11 +53,11 @@ export const saveCandidates: RequestHandler = async (req, res) => {
 
 export const jobs: RequestHandler = async (req, res) => {
   const f = query(req, s.jobQuery);
-  const where = { isDemo: f.mode === "demo", ...(f.type && { type: f.type }), ...(f.status && { status: f.status }) } satisfies Prisma.ResearchJobWhereInput;
+  const where = { ...(f.type && { type: f.type }), ...(f.status && { status: f.status }) } satisfies Prisma.ResearchJobWhereInput;
   const [rows, total] = await Promise.all([prisma.researchJob.findMany({ where, include: jobInclude, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize }), prisma.researchJob.count({ where })]);
   res.json({ items: rows.map(toJob), total, page: f.page, pageSize: f.pageSize });
 };
-export const activeJobs: RequestHandler = async (_req, res) => { res.json({ count: await prisma.researchJob.count({ where: { isDemo: false, status: { in: ["QUEUED", "RUNNING"] } } }) }); };
+export const activeJobs: RequestHandler = async (_req, res) => { res.json({ count: await prisma.researchJob.count({ where: { status: { in: ["QUEUED", "RUNNING"] } } }) }); };
 export const cancelJob: RequestHandler = async (req, res) => {
   const { count } = await prisma.researchJob.updateMany({ where: { id: s.id.parse(req.params.id), status: "QUEUED" }, data: { status: "CANCELLED", activeKey: null, finishedAt: new Date() } });
   if (!count) throw conflict("Only queued work can be cancelled.");
@@ -66,7 +65,7 @@ export const cancelJob: RequestHandler = async (req, res) => {
 };
 export const retryJob: RequestHandler = async (req, res) => {
   const j = await prisma.researchJob.findUnique({ where: { id: s.id.parse(req.params.id) } });
-  if (!j || j.isDemo) throw notFound("Job");
+  if (!j) throw notFound("Job");
   if (j.status !== "FAILED" && j.status !== "CANCELLED") throw conflict("Only failed or cancelled work can be run again.");
   const prefix = { DISCOVERY: null, BUSINESS_RESEARCH: "research", COMPETITOR_ANALYSIS: "compare", CONTACT_VERIFICATION: "contact" }[j.type];
   const target = j.type === "CONTACT_VERIFICATION" ? (j.payload as { contactId: string }).contactId : j.businessId;
@@ -75,9 +74,8 @@ export const retryJob: RequestHandler = async (req, res) => {
 };
 
 export const activity: RequestHandler = async (req, res) => {
-  const f = query(req, z.object({ mode: s.mode, ...s.page }));
-  const where: Prisma.ActivityLogWhereInput = f.mode === "demo" ? { business: { isDemo: true } } : { OR: [{ businessId: null }, { business: { isDemo: false } }] };
-  const [rows, total] = await Promise.all([prisma.activityLog.findMany({ where, include: activityInclude, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize }), prisma.activityLog.count({ where })]);
+  const f = query(req, z.object(s.page));
+  const [rows, total] = await Promise.all([prisma.activityLog.findMany({ include: activityInclude, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize }), prisma.activityLog.count()]);
   res.json({ items: rows.map(toActivity), total, page: f.page, pageSize: f.pageSize });
 };
 
@@ -90,7 +88,3 @@ export const readNotifications: RequestHandler = async (req, res) => {
   await prisma.notification.updateMany({ where: { userId: req.user!.id, readAt: null }, data: { readAt: new Date() } });
   res.status(204).end();
 };
-
-export const demoStatus: RequestHandler = async (_req, res) => { res.json({ count: await prisma.business.count({ where: { isDemo: true } }) }); };
-export const demoLoad: RequestHandler = async (_req, res) => { await loadDemo(); res.status(201).json({ ok: true }); };
-export const demoClear: RequestHandler = async (_req, res) => { await clearDemo(); res.status(204).end(); };

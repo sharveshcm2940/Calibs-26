@@ -65,8 +65,5 @@ export function buildRoutes() {
   r.get("/notifications", ops.notifications);
   r.post("/notifications/read", ops.readNotifications);
 
-  r.get("/demo", ops.demoStatus);
-  r.post("/demo", requireAdmin, ops.demoLoad);
-  r.delete("/demo", requireAdmin, ops.demoClear);
   return r;
 }

@@ -20,9 +20,7 @@
     "test": "npm run test -w server",
     "db:migrate": "npm run db:migrate -w server",
     "db:deploy": "npm run db:deploy -w server",
-    "user:create": "npm run user:create -w server --",
-    "demo:load": "npm run demo:load -w server",
-    "demo:clear": "npm run demo:clear -w server"
+    "user:create": "npm run user:create -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

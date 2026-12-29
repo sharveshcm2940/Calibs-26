@@ -3,7 +3,7 @@ import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { cx, host } from "../../lib/format";
 import { Tag, type Tone } from "../ui/core";
 
-const PROV: Record<Provenance, Tone> = { LIVE: "good", CACHED: "neutral", MANUAL: "outline", DEMO: "warn", AI_INFERENCE: "accent" };
+const PROV: Record<Provenance, Tone> = { LIVE: "good", CACHED: "neutral", MANUAL: "outline", AI_INFERENCE: "accent" };
 export const ProvenanceTag = ({ value }: { value: Provenance }) => <Tag tone={PROV[value]}>{PROVENANCE_LABEL[value]}</Tag>;
 export const KindTag = ({ value }: { value: EvidenceKind }) => <Tag tone={value === "OBSERVED_FACT" ? "outline" : "accent"}>{EVIDENCE_KIND_LABEL[value]}</Tag>;
 export const ServiceTag = ({ value, long }: { value: ServiceKey; long?: boolean }) => <Tag title={SERVICE_LABEL[value]}>{long ? SERVICE_LABEL[value] : SERVICE_SHORT[value]}</Tag>;

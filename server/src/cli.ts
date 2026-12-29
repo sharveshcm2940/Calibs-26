@@ -1,6 +1,5 @@
 import { createInterface } from "node:readline/promises";
 import { email, password } from "./controllers/schemas";
-import { clearDemo, loadDemo } from "./demo/load";
 import { hashPassword } from "./lib/password";
 import { prisma } from "./lib/prisma";
 
@@ -21,9 +20,7 @@ async function createUser() {
 
 try {
   if (command === "user:create") await createUser();
-  else if (command === "demo:load") { await loadDemo(); console.log("Demo workspace loaded."); }
-  else if (command === "demo:clear") { await clearDemo(); console.log("Demo workspace removed."); }
-  else { console.error("Commands: user:create, demo:load, demo:clear"); process.exitCode = 1; }
+  else { console.error("Command: user:create"); process.exitCode = 1; }
 } catch (e) {
   console.error((e as { code?: string }).code === "P2002" ? "That email address is already in use." : e instanceof Error ? e.message : e);
   process.exitCode = 1;

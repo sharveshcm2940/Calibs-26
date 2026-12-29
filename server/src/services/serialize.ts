@@ -21,7 +21,7 @@ export function toRow(b: Row): S.BusinessRow {
     id: b.id, name: b.name, entityType: b.entityType, industry: b.industry, city: b.city, size: b.size, status: b.status, opportunityType: b.opportunityType, score: b.score, band: b.band,
     components: (b.scores[0]?.components ?? []).map((c) => ({ key: c.key, points: c.points, maxPoints: c.maxPoints })),
     buyingPotential: b.buyingPotential, researchConfidence: b.researchConfidence, primaryService: b.primaryService, estimatedValue: b.estimatedValue, domain: b.website?.domain ?? null,
-    lastResearchedAt: isoN(b.lastResearchedAt), createdAt: iso(b.createdAt), isDemo: b.isDemo,
+    lastResearchedAt: isoN(b.lastResearchedAt), createdAt: iso(b.createdAt),
     source: d ? { key: d.source.key, url: d.sourceUrl, reliability: d.reliability, provenance: aged(d.provenance, d.discoveredAt), discoveredAt: iso(d.discoveredAt), evidence: d.evidenceText } : null,
   };
 }
@@ -30,7 +30,7 @@ export const jobInclude = { business: { select: { id: true, name: true } }, user
 export function toJob(j: Prisma.ResearchJobGetPayload<{ include: typeof jobInclude }>): S.JobDto {
   const r = j.result as { summary?: string; candidates?: unknown[] } | null;
   return {
-    id: j.id, type: j.type, status: j.status, title: j.title, error: j.error, attempts: j.attempts, maxAttempts: j.maxAttempts, isDemo: j.isDemo, business: j.business, requestedBy: j.user?.name ?? null,
+    id: j.id, type: j.type, status: j.status, title: j.title, error: j.error, attempts: j.attempts, maxAttempts: j.maxAttempts, business: j.business, requestedBy: j.user?.name ?? null,
     createdAt: iso(j.createdAt), startedAt: isoN(j.startedAt), finishedAt: isoN(j.finishedAt), resultSummary: r?.summary ?? (r?.candidates ? `${r.candidates.length} result${r.candidates.length === 1 ? "" : "s"}` : null),
   };
 }

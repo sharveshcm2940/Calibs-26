@@ -18,16 +18,15 @@ export const oppType = z.enum(OPPORTUNITY_TYPES);
 export const size = z.enum(COMPANY_SIZES);
 export const status = z.enum(PIPELINE_STATUSES);
 export const source = z.enum(SOURCE_KEYS);
-export const mode = z.enum(["live", "demo"]).default("live");
 export const page = { page: z.coerce.number().int().min(1).max(10_000).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) };
 
 export const listQuery = z.object({
-  mode, q: z.string().trim().max(200).optional(), industry: z.string().max(100).optional(), city: z.string().max(100).optional(), service: service.optional(), band: z.enum(SCORE_BANDS).optional(), type: oppType.optional(),
+  q: z.string().trim().max(200).optional(), industry: z.string().max(100).optional(), city: z.string().max(100).optional(), service: service.optional(), band: z.enum(SCORE_BANDS).optional(), type: oppType.optional(),
   size: size.optional(), source: source.optional(), status: status.optional(), researched: z.enum(["yes", "no"]).optional(), sort: z.enum(["score", "recent", "name", "confidence", "value"]).default("score"), ...page,
 });
-export const findingQuery = z.object({ mode, q: z.string().trim().max(200).optional(), service: service.optional(), confidence: z.enum(LEVELS).optional(), category: z.string().max(100).optional(), status: z.enum(["OPEN", "VALIDATED", "DISMISSED"]).optional(), ...page });
-export const peopleQuery = z.object({ mode, q: z.string().trim().max(200).optional(), confirmed: z.enum(["yes", "no"]).optional(), ...page });
-export const jobQuery = z.object({ mode, type: z.enum(["DISCOVERY", "BUSINESS_RESEARCH", "COMPETITOR_ANALYSIS", "CONTACT_VERIFICATION"]).optional(), status: z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"]).optional(), ...page });
+export const findingQuery = z.object({ q: z.string().trim().max(200).optional(), service: service.optional(), confidence: z.enum(LEVELS).optional(), category: z.string().max(100).optional(), status: z.enum(["OPEN", "VALIDATED", "DISMISSED"]).optional(), ...page });
+export const peopleQuery = z.object({ q: z.string().trim().max(200).optional(), confirmed: z.enum(["yes", "no"]).optional(), ...page });
+export const jobQuery = z.object({ type: z.enum(["DISCOVERY", "BUSINESS_RESEARCH", "COMPETITOR_ANALYSIS", "CONTACT_VERIFICATION"]).optional(), status: z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"]).optional(), ...page });
 
 export const newBusiness = z.object({
   name: text(160, "Name"), website: optUrl("Website"), industry: optText(100), city: optText(100), size: size.default("UNKNOWN"),

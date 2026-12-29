@@ -14,7 +14,6 @@ server/
     analysis            Website reader, finding rules, comparison, matching, scoring
     providers           Interfaces that an AI provider can implement later
     verification        Email syntax, domain and MX checks
-  src/demo              Fictional dataset
 client/src
   api                   Fetch client and query hooks
   components            ui (generic), business (domain), layout
@@ -23,9 +22,7 @@ client/src
 
 ## How a result is labelled
 
-Every record stores its provenance: live, cached, entered by hand, demo, or AI inference. Live results become "Cached" once they are older than `RESEARCH_CACHE_HOURS`. Statements also have a kind: observed fact, rule-based assessment or AI assessment. No AI provider ships today, so the AI labels are unused.
-
-Demo records are flagged in the database, and every list is either live or demo. Research and contact checks refuse demo records.
+Every record stores its provenance: live, cached, entered by hand, or AI inference. Live results become "Cached" once they are older than `RESEARCH_CACHE_HOURS`. Statements also have a kind: observed fact, rule-based assessment or AI assessment. No AI provider ships today, so the AI labels are unused.
 
 ## Research jobs
 

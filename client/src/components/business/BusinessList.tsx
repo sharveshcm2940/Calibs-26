@@ -3,17 +3,14 @@ import { SlidersHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useBusinesses, useFacets } from "../../api/hooks";
 import { cx, useFilters } from "../../lib/format";
-import { useMode } from "../../lib/mode";
 import { Button, Empty, ErrorState, Pagination, Panel, SearchInput, Select, SkeletonRows, toOptions } from "../ui/core";
 import { BusinessTable } from "./BusinessTable";
-import { DemoOffer } from "./DemoOffer";
 
 const KEYS = ["q", "industry", "city", "service", "band", "type", "size", "source", "status", "researched"] as const;
 const str = (xs: string[] = []) => xs.map((x) => ({ value: x, label: x }));
 
 export function BusinessList({ view, defaultSort, empty }: { view: "discovery" | "score"; defaultSort: "score" | "recent"; empty: ReactNode }) {
   const { values, set, page } = useFilters();
-  const { mode } = useMode();
   const facets = useFacets();
   const params = { ...Object.fromEntries(KEYS.map((k) => [k, values[k]])), sort: values.sort ?? defaultSort, page };
   const list = useBusinesses(params);
@@ -34,7 +31,7 @@ export function BusinessList({ view, defaultSort, empty }: { view: "discovery" |
         {count > 0 && <Button variant="quiet" onClick={() => set(Object.fromEntries(KEYS.map((k) => [k, null])))}>Clear filters</Button>}
       </div>}
       {list.error ? <ErrorState error={list.error} retry={() => void list.refetch()} /> : !list.data ? <SkeletonRows /> : list.data.items.length ? <div className={cx("transition-opacity", list.isPlaceholderData && "opacity-60")}><BusinessTable rows={list.data.items} view={view} /><Pagination {...list.data} onPage={(p) => set({ page: p })} /></div>
-        : <div className="border-t border-line">{filtered ? <Empty title="No businesses match these filters" action={<Button onClick={() => set(Object.fromEntries(KEYS.map((k) => [k, null])))}>Clear filters</Button>} /> : mode === "demo" ? <DemoOffer /> : empty}</div>}
+        : <div className="border-t border-line">{filtered ? <Empty title="No businesses match these filters" action={<Button onClick={() => set(Object.fromEntries(KEYS.map((k) => [k, null])))}>Clear filters</Button>} /> : empty}</div>}
     </Panel>
   );
 }

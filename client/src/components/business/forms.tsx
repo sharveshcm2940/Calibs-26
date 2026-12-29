@@ -2,7 +2,6 @@ import { COMPANY_SIZE_LABEL, INDUSTRIES, OPPORTUNITY_TYPE_LABEL, SERVICE_LABEL }
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import { useWrite } from "../../api/hooks";
-import { useMode } from "../../lib/mode";
 import { Dialog, DialogForm, Field, Input, Select, Textarea, toOptions } from "../ui/core";
 
 const orNull = (v?: string) => v?.trim() || null;
@@ -19,8 +18,7 @@ const EvidenceFields = () => <>
 
 export function AddBusiness({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
-  const { setMode } = useMode();
-  const save = useWrite((d: Record<string, string>) => api<{ id: string }>("/businesses", { method: "POST", body: { ...d, website: orNull(d.website), industry: orNull(d.industry), city: orNull(d.city), requestedService: orNull(d.requestedService) } }), { quiet: true, success: "Business saved", onSuccess: (r) => { setMode("live"); onClose(); navigate(`/opportunities/${r.id}`); } });
+  const save = useWrite((d: Record<string, string>) => api<{ id: string }>("/businesses", { method: "POST", body: { ...d, website: orNull(d.website), industry: orNull(d.industry), city: orNull(d.city), requestedService: orNull(d.requestedService) } }), { quiet: true, success: "Business saved", onSuccess: (r) => { onClose(); navigate(`/opportunities/${r.id}`); } });
   return (
     <Dialog wide title="Add a business" note="Every record needs a source, so anyone on the team can check it." onClose={onClose}>
       <DialogForm submit="Save business" busy={save.isPending} error={save.error} onClose={onClose} onSubmit={(d) => save.mutate(d)}>

@@ -61,12 +61,11 @@ export const SOURCE_LABEL: Record<SourceKey, string> = {
 };
 export type Reliability = "HIGH" | "MEDIUM" | "LOW";
 
-export type Provenance = "LIVE" | "CACHED" | "MANUAL" | "DEMO" | "AI_INFERENCE";
+export type Provenance = "LIVE" | "CACHED" | "MANUAL" | "AI_INFERENCE";
 export const PROVENANCE_LABEL: Record<Provenance, string> = {
   LIVE: "Live research",
   CACHED: "Cached research",
   MANUAL: "Entered by hand",
-  DEMO: "Demo data",
   AI_INFERENCE: "AI inference",
 };
 export type EvidenceKind = "OBSERVED_FACT" | "RULE_ASSESSMENT" | "AI_ASSESSMENT";

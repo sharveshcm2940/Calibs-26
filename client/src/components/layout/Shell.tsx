@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../api/client";
 import { useActiveJobs, useMe, useNotifications, useWrite } from "../../api/hooks";
 import { ago, cx, plural, useDebounced } from "../../lib/format";
-import { useMode } from "../../lib/mode";
 import { IconButton, Popover } from "../ui/core";
 
 const MAIN: [string, string, LucideIcon][] = [["/", "Overview", ChartNoAxesColumn], ["/radar", "Opportunity Radar", Compass], ["/competitors", "Competitor Intelligence", Scale], ["/leakage", "Revenue Leakage", Droplets], ["/decision-makers", "Decision Makers", UsersRound], ["/solutions", "Solution Matching", Waypoints]];
@@ -27,7 +26,6 @@ function Nav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () =
 }
 
 function GlobalSearch() {
-  const { mode } = useMode();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
@@ -35,7 +33,7 @@ function GlobalSearch() {
   const navigate = useNavigate();
   const q = useDebounced(text.trim(), 200);
   type R = { businesses: { id: string; name: string; industry: string | null; city: string | null; score: number }[]; people: { id: string; fullName: string; designation: string; business: { id: string; name: string } }[] };
-  const { data, isFetching } = useQuery({ queryKey: ["search", mode, q], queryFn: () => api<R>(`/search${qs({ q, mode })}`), enabled: q.length >= 2 });
+  const { data, isFetching } = useQuery({ queryKey: ["search", q], queryFn: () => api<R>(`/search${qs({ q })}`), enabled: q.length >= 2 });
   const hits = [
     ...(data?.businesses ?? []).map((b) => ({ key: b.id, to: `/opportunities/${b.id}`, title: b.name, note: [b.industry, b.city].filter(Boolean).join(", "), end: String(b.score) })),
     ...(data?.people ?? []).map((p) => ({ key: p.id, to: `/opportunities/${p.business.id}/people`, title: p.fullName, note: `${p.designation}, ${p.business.name}`, end: "" })),
@@ -105,21 +103,9 @@ function Profile() {
   );
 }
 
-export function ModeSwitch() {
-  const { mode, setMode } = useMode();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  return (
-    <div role="group" aria-label="Data shown" className="flex shrink-0 rounded-md bg-[#eceae3] p-0.5 text-xs font-medium">
-      {(["live", "demo"] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); if (/^\/opportunities\/./.test(pathname)) navigate("/opportunities"); }} className={cx("h-7 rounded-[4px] px-2.5 transition-colors", mode === m ? "bg-surface text-ink ring-1 ring-line" : "text-muted hover:text-ink")}>{m === "live" ? "Live" : "Demo"}</button>)}
-    </div>
-  );
-}
-
 export function Shell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("osi.sidebar") === "1");
   const [drawer, setDrawer] = useState(false);
-  const { mode, setMode } = useMode();
   const { data: active } = useActiveJobs();
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
@@ -147,10 +133,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
             {!!active?.count && <Link to="/history" className="hidden items-center gap-2 text-sm text-soft hover:text-ink md:flex"><span className="size-1.5 animate-pulse rounded-full bg-accent" />{plural(active.count, "job")} running</Link>}
             <time className="hidden text-sm whitespace-nowrap text-muted xl:block" dateTime={new Date().toISOString().slice(0, 10)}>{new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" })}</time>
-            <ModeSwitch /><Notifications /><Profile />
+            <Notifications /><Profile />
           </div>
         </header>
-        {mode === "demo" && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#eadfc4] bg-warn-wash px-4 py-2 text-sm text-warn sm:px-8"><strong className="font-semibold">DEMO</strong><span>Every business, person and figure in this view is fictional.</span><button onClick={() => setMode("live")} className="font-medium underline underline-offset-3">Show live data</button></div>}
         <main id="main" ref={main} tabIndex={-1} className="mx-auto max-w-[84rem] px-4 py-7 outline-none sm:px-8">{children}</main>
       </div>
     </div>
