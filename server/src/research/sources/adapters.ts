@@ -1,4 +1,4 @@
-import { SOURCE_LABEL, detectIndustry, type DiscoveryQuery, type ServiceKey, type SourceKey } from "@onesash/shared";
+import { SOURCE_LABEL, detectIndustry, type CompanySize, type DiscoveryQuery, type ServiceKey, type SourceKey } from "@onesash/shared";
 import * as cheerio from "cheerio";
 import { env } from "../../config/env";
 import { PermanentError } from "../../lib/errors";
@@ -123,6 +123,43 @@ async function searchReddit(q: DiscoveryQuery) {
   return res.data.children.filter((c) => !c.data.over_18).map(({ data: d }) => fromPost("REDDIT", `https://www.reddit.com${d.permalink}`, d.title, d.selftext, new Date(d.created_utc * 1000).toISOString(), "MEDIUM")).filter((c) => c.opportunityType !== "POTENTIAL_DEMAND");
 }
 
+const EMPLOYEES: Partial<Record<CompanySize, string>> = { MICRO: "1,10", SMALL: "11,50", MEDIUM: "51,250", LARGE: "251,1000000" };
+/** One request, so one Apollo credit, for each search. */
+async function searchApollo(q: DiscoveryQuery) {
+  const tag = q.keywords || q.industry;
+  if (!tag) throw new PermanentError("Apollo needs an industry or keywords.");
+  type O = { id: string; name: string; website_url?: string | null; primary_domain?: string | null; linkedin_url?: string | null; phone?: string | null };
+  const params = new URLSearchParams([["q_organization_keyword_tags[]", tag.toLowerCase()], ["page", "1"], ["per_page", "50"]]);
+  if (q.location) params.append("organization_locations[]", q.location);
+  const range = q.size && EMPLOYEES[q.size];
+  if (range) params.append("organization_num_employees_ranges[]", range);
+  const { organizations = [] } = await apiJson<{ organizations?: O[] }>("Apollo", `https://api.apollo.io/api/v1/mixed_companies/search?${params}`, { method: "POST", headers: { "x-api-key": env.APOLLO_API_KEY! }, retries: 0 });
+  return organizations.map((o) => {
+    const website = o.website_url ?? (o.primary_domain ? `https://${o.primary_domain}` : null);
+    return fromListing("APOLLO", { url: `https://app.apollo.io/#/organizations/${o.id}`, name: o.name, website, address: null, phone: o.phone ?? null, evidence: `Listed on Apollo for “${tag}”${q.location ? ` in ${q.location}` : ""}${website ? ", with a website" : ". No website is listed"}.` }, q);
+  });
+}
+
+async function searchHunter(q: DiscoveryQuery) {
+  const query = clean([q.size && SIZE_WORDS[q.size], q.keywords, q.industry, "companies", q.location && `in ${q.location}`].filter(Boolean).join(" "));
+  if (!q.industry && !q.keywords) throw new PermanentError("Hunter needs an industry or keywords.");
+  const { data } = await apiJson<{ data: { domain: string; organization: string | null }[] }>("Hunter", "https://api.hunter.io/v2/discover", { method: "POST", body: JSON.stringify({ query }), headers: { "content-type": "application/json", "x-api-key": env.HUNTER_API_KEY! }, gapMs: 1300 });
+  return data.map((c) => fromListing("HUNTER", { url: `https://hunter.io/search/${c.domain}`, name: c.organization || c.domain, website: `https://${c.domain}`, address: null, phone: null, evidence: `Returned by Hunter for “${query}”.` }, q));
+}
+
+export interface FoundContact { fullName: string; designation: string; email: string; sourceUrl: string; profileUrl: string | null }
+/** Senior people whose address Hunter saw on a public page. Addresses with no public source, or no name and job title, are left out. */
+export async function findContacts(domain: string): Promise<FoundContact[]> {
+  type E = { value: string; first_name: string | null; last_name: string | null; position: string | null; linkedin: string | null; sources?: { uri: string }[] };
+  const params = new URLSearchParams({ domain, type: "personal", seniority: "senior,executive", limit: "10" });
+  const { data } = await apiJson<{ data: { emails: E[] } }>("Hunter", `https://api.hunter.io/v2/domain-search?${params}`, { headers: { "x-api-key": env.HUNTER_API_KEY! }, gapMs: 300, retries: 0 });
+  const link = (u: string | null | undefined) => { try { return u ? normaliseUrl(u).href : null; } catch { return null; } };
+  return data.emails.flatMap((e) => {
+    const sourceUrl = link(e.sources?.[0]?.uri);
+    return e.first_name && e.last_name && e.position && sourceUrl ? [{ fullName: `${e.first_name} ${e.last_name}`, designation: e.position, email: e.value.toLowerCase(), sourceUrl, profileUrl: link(e.linkedin) }] : [];
+  });
+}
+
 const src = (key: SourceKey, a: Omit<SourceAdapter, "key" | "name">): SourceAdapter => ({ key, name: SOURCE_LABEL[key], ...a });
 
 export const adapters: SourceAdapter[] = [
@@ -132,6 +169,8 @@ export const adapters: SourceAdapter[] = [
   src("WEB_SEARCH", { access: "Brave Search API", reliability: "MEDIUM", finds: "Companies and requests", env: ["BRAVE_SEARCH_API_KEY"], configured: !!env.BRAVE_SEARCH_API_KEY, note: "Used because Google's own search API is closed to new customers. Choose a plan that allows results to be stored.", search: searchWeb }),
   src("PUBLIC_FORUMS", { access: "Brave Search API, limited to named forums", reliability: "LOW", finds: "Public requests", env: ["BRAVE_SEARCH_API_KEY"], configured: !!env.BRAVE_SEARCH_API_KEY, note: `Covers ${FORUM_SITES.join(", ")}. Forum pages are not read directly.`, search: searchForums }),
   src("REDDIT", { access: "Official Reddit API", reliability: "MEDIUM", finds: "Public requests", env: ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"], configured: !!(env.REDDIT_CLIENT_ID && env.REDDIT_CLIENT_SECRET), note: "Reddit requires its approval for commercial use of the API.", search: searchReddit }),
+  src("APOLLO", { access: "Official Apollo API", reliability: "MEDIUM", finds: "Companies", env: ["APOLLO_API_KEY"], configured: !!env.APOLLO_API_KEY, note: "Each search uses one Apollo credit. Apollo restricts this search on some free accounts.", search: searchApollo }),
+  src("HUNTER", { access: "Official Hunter API", reliability: "MEDIUM", finds: "Companies and contacts", env: ["HUNTER_API_KEY"], configured: !!env.HUNTER_API_KEY, note: "Company search is free. “Find contacts” on a business uses Hunter credits.", search: searchHunter }),
   src("COMPANY_WEBSITE", { access: "Direct reading of public pages, within robots.txt", reliability: "HIGH", finds: "Research on one business", env: [], configured: true, note: "Runs when you start research on a business. Logins and blocks are never bypassed." }),
   src("LINKEDIN", { access: "Links you add by hand", reliability: "MEDIUM", finds: "People and companies", env: [], configured: false, note: "LinkedIn prohibits automated collection and has no open search API. Pages are linked, never read." }),
   src("JUSTDIAL", { access: "Links you add by hand", reliability: "MEDIUM", finds: "Business listings", env: [], configured: false, note: "Justdial has no public search API. Pages are linked, never read." }),

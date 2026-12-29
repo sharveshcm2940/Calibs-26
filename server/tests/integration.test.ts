@@ -158,6 +158,33 @@ describe("discovery", () => {
     await drain();
     expect((await admin.get(`/api/discovery/${jobId}`)).body.result.candidates[0]).toMatchObject({ name: "Map Builders", website: "https://mapbuilders.com/", opportunityType: "POTENTIAL_DEMAND", sourceUrl: "https://www.openstreetmap.org/node/7" });
   });
+  it("searches Apollo and Hunter", async () => {
+    let apollo = "";
+    mock.get("https://api.apollo.io").intercept({ path: (p) => { apollo = decodeURIComponent(p); return true; }, method: "POST", headers: { "x-api-key": "test-apollo" } }).reply(200, { organizations: [{ id: "a1", name: "Apollo Builders", primary_domain: "apollobuilders.com" }] });
+    mock.get("https://api.hunter.io").intercept({ path: "/v2/discover", method: "POST", headers: { "x-api-key": "test-hunter" }, body: (b) => JSON.parse(b).query === "Construction companies in Chennai" }).reply(200, { data: [{ domain: "hunterbuilders.com", organization: "Hunter Builders" }] });
+    const { body: { jobId } } = await admin.post("/api/discovery").send({ industry: "Construction", location: "Chennai", sources: ["APOLLO", "HUNTER"] });
+    await drain();
+    const { candidates, sources } = (await admin.get(`/api/discovery/${jobId}`)).body.result;
+    expect(sources.every((x: { status: string }) => x.status === "OK"), JSON.stringify(sources)).toBe(true);
+    expect(candidates.map((c: { name: string; website: string }) => [c.name, c.website]).sort()).toEqual([["Apollo Builders", "https://apollobuilders.com/"], ["Hunter Builders", "https://hunterbuilders.com/"]]);
+    expect(apollo).toContain("organization_locations[]=Chennai");
+    expect((await admin.post(`/api/discovery/${jobId}/save`).send({ ids: candidates.map((c: { id: string }) => c.id) })).status).toBe(201);
+  });
+  it("adds Hunter contacts as unconfirmed, and only with a public source", async () => {
+    const { id } = (await addBusiness("Contact Builders", "contactbuilders.com")).body;
+    const person = { first_name: "Asha", last_name: "Kumar", position: "Managing Director", linkedin: null };
+    mock.get("https://api.hunter.io").intercept({ path: (p) => p.startsWith("/v2/domain-search?domain=contactbuilders.com") }).reply(200, { data: { emails: [
+      { ...person, value: "Asha@contactbuilders.com", sources: [{ uri: "http://contactbuilders.com/team" }] },
+      { ...person, first_name: "Ravi", value: "ravi@contactbuilders.com", sources: [] },
+    ] } }).times(2);
+    for (let i = 0; i < 2; i++) expect((await admin.post(`/api/businesses/${id}/people/find`)).body).toEqual({ found: 1 });
+    const { decisionMakers } = (await admin.get(`/api/businesses/${id}`)).body;
+    expect(decisionMakers).toHaveLength(1);
+    expect(decisionMakers[0]).toMatchObject({ fullName: "Asha Kumar", isConfirmed: false, provenance: "LIVE", contacts: [{ email: "asha@contactbuilders.com" }] });
+    mock.get("https://api.hunter.io").intercept({ path: (p) => p.startsWith("/v2/domain-search") }).reply(401, {});
+    expect((await admin.post(`/api/businesses/${id}/people/find`)).status).toBe(409);
+    await prisma.researchJob.deleteMany({ where: { type: "CONTACT_VERIFICATION", status: "QUEUED" } });
+  });
   it("refuses sources that are not connected", async () => {
     for (const key of ["GOOGLE_PLACES", "LINKEDIN", "JUSTDIAL"]) expect((await admin.post("/api/discovery").send({ text: "x", sources: [key] })).status, key).toBe(400);
   });

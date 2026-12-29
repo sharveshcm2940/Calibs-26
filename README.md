@@ -39,10 +39,16 @@ Set `NODE_ENV=production`, `APP_ORIGIN` to the public HTTPS address, and `TRUST_
 | Company websites | Public pages, within robots.txt | Nothing |
 | Google Business listings | Official Places API | `GOOGLE_PLACES_API_KEY` |
 | Web search, public forums | Brave Search API | `BRAVE_SEARCH_API_KEY` |
+| Apollo | Official API, one credit per search | `APOLLO_API_KEY` |
+| Hunter | Official API. Company search is free, finding contacts uses credits | `HUNTER_API_KEY` |
 | Reddit | Official API | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` |
 | Lighthouse scores | PageSpeed Insights API | `PAGESPEED_API_KEY` |
 | LinkedIn, Justdial | Links added by hand, never opened | No permitted search API |
 
 Check each provider's terms for your use, especially on storing results. Google limits storage of listing details, Brave sells storage rights separately, and Reddit requires approval for commercial use.
+
+## Email
+
+The Outreach tab on each business fills in an email template for the chosen service. "Open in Gmail" opens a compose window in the Gmail account you are signed in to. The app has no access to your mailbox and never sends anything itself. The templates are in `shared/src/outreach.ts`.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, the scoring rules and how to add a provider.

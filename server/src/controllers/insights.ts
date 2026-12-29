@@ -1,3 +1,5 @@
+import { env } from "../config/env";
+import { findContacts } from "../research/sources/adapters";
 import type { Prisma } from "@prisma/client";
 import type { RequestHandler } from "express";
 import { BAND_LABEL, SCORE_BANDS, SERVICES, SERVICE_LABEL, type OverviewDto, type Slice } from "@onesash/shared";
@@ -99,6 +101,25 @@ export const addPerson: RequestHandler = async (req, res) => {
   await log(prisma, { userId: req.user!.id, businessId: b.id, action: "person.added", message: `${input.fullName} added as ${input.designation}` });
   await recompute(b.id);
   res.status(201).json({ ok: true });
+};
+/** Looks up senior contacts with Hunter. Everyone found still has to be confirmed by a person. */
+export const findPeople: RequestHandler = async (req, res) => {
+  if (!env.HUNTER_API_KEY) throw conflict("Hunter is not connected. Add HUNTER_API_KEY to use it.");
+  const b = await prisma.business.findUnique({ where: { id: s.id.parse(req.params.id) }, include: { website: true } });
+  if (!b) throw notFound("Business");
+  if (!b.website) throw conflict("Add the company's website first.");
+  const found = await findContacts(b.website.domain).catch((e: Error) => { throw conflict(e.message); });
+  for (const p of found) {
+    const { email, ...person } = p;
+    const nameKey = slug(p.fullName);
+    const d = await prisma.decisionMaker.upsert({ where: { businessId_nameKey: { businessId: b.id, nameKey } }, update: {}, create: { ...person, nameKey, businessId: b.id, provenance: "LIVE", isConfirmed: false } });
+    if (await prisma.contactVerification.findUnique({ where: { decisionMakerId_email: { decisionMakerId: d.id, email } } })) continue;
+    const c = await prisma.contactVerification.create({ data: { decisionMakerId: d.id, email, sourceUrl: p.sourceUrl } });
+    await queueCheck(c, b.id, req.user!.id);
+  }
+  await log(prisma, { userId: req.user!.id, businessId: b.id, action: "people.searched", message: `Hunter returned ${found.length} published senior ${found.length === 1 ? "contact" : "contacts"}` });
+  await recompute(b.id);
+  res.json({ found: found.length });
 };
 export const editPerson: RequestHandler = async (req, res) => {
   const input = body(req, s.editPerson);

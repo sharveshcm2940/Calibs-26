@@ -17,6 +17,8 @@ const schema = z.object({
   BRAVE_SEARCH_API_KEY: blank,
   REDDIT_CLIENT_ID: blank,
   REDDIT_CLIENT_SECRET: blank,
+  APOLLO_API_KEY: blank,
+  HUNTER_API_KEY: blank,
   PAGESPEED_API_KEY: blank,
 });
 

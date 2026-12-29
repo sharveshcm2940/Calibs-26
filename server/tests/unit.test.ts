@@ -1,4 +1,4 @@
-import { parseDiscoveryQuery, SCORE_COMPONENTS } from "@onesash/shared";
+import { buildOutreach, gmailComposeUrl, parseDiscoveryQuery, SCORE_COMPONENTS, type BusinessDetail } from "@onesash/shared";
 import { describe, expect, it } from "vitest";
 import { isPublicIp, assertPublicUrl } from "../src/lib/http";
 import { hashPassword, verifyPassword } from "../src/lib/password";
@@ -24,6 +24,20 @@ describe("query parser", () => {
     ["Businesses publicly requesting SEO services.", null, null, "SEO", "EXPRESSED"],
     ["Manufacturers looking for inventory management software.", "Manufacturing", null, "AUTOMATION", "EXPRESSED"],
   ])("reads %s", (text, industry, location, service, intent) => expect(parseDiscoveryQuery(text)).toEqual({ industry, location, service, intent }));
+});
+
+describe("outreach email", () => {
+  const finding = (status: string, observation: string) => ({ status, observation, service: "WEBSITE" });
+  const draft = (findings: object[], discoveries: object[] = []) => buildOutreach({ business: { name: "Acme", findings, discoveries } as unknown as BusinessDetail, service: "WEBSITE", kind: "FIRST", recipient: "Asha Kumar", sender: "Sam" });
+  it("mentions only validated findings", () => {
+    const d = draft([finding("VALIDATED", "No form was found."), finding("OPEN", "Unchecked claim.")]);
+    expect(d.body).toContain("Hi Asha,");
+    expect(d.body).toContain("- No form was found.");
+    expect(d.body).not.toContain("Unchecked");
+    expect(draft([finding("OPEN", "Unchecked claim.")]).personalised).toBe(false);
+  });
+  it("refers to a public request", () => expect(draft([], [{ opportunityType: "EXISTING_DEMAND", requestedService: null, sourceUrl: "https://a.example/post" }]).body).toContain("https://a.example/post"));
+  it("encodes the Gmail link", () => expect(new URL(gmailComposeUrl("a+b@c.com", "R&D = ₹5", "x\n\ny")).searchParams).toMatchObject(new URLSearchParams({ view: "cm", fs: "1", to: "a+b@c.com", su: "R&D = ₹5", body: "x\n\ny" })));
 });
 
 describe("outbound request safety", () => {

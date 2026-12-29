@@ -1,23 +1,25 @@
 import { BAND_LABEL, COMPANY_SIZE_LABEL, PIPELINE_STATUS_LABEL, SCORE_COMPONENTS, SOURCE_LABEL, type BusinessDetail } from "@onesash/shared";
 import { motion } from "framer-motion";
-import { ArrowLeft, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
-import { useBusiness, useMe, useWrite } from "../../api/hooks";
+import { useBusiness, useMe, useSources, useWrite } from "../../api/hooks";
 import { place } from "../../components/business/BusinessTable";
 import { Comparison } from "../../components/business/Comparison";
 import { FindingCard } from "../../components/business/FindingCard";
 import { AddSource, IndustryInput } from "../../components/business/forms";
 import { JobTag, KindTag, LevelMark, ProvenanceTag, ScoreStrip, ServiceTag, SourceLink, TypeMark } from "../../components/business/marks";
+import { Outreach } from "../../components/business/Outreach";
 import { PersonCard, PersonForm } from "../../components/business/PersonCard";
 import { Recommendation } from "../../components/business/Recommendation";
 import { Button, Dialog, DialogForm, Empty, ErrorState, Field, IconButton, Input, Panel, PanelHead, Select, Skeleton, SkeletonRows, Textarea, toOptions } from "../../components/ui/core";
+import { useToast } from "../../components/ui/toast";
 import { ago, cx, dateTime, moneyFull, plural, useTitle } from "../../lib/format";
 
 type P = { b: BusinessDetail };
-const TABS = [["", "Overview"], ["research", "Business research"], ["competitors", "Competitors"], ["leakage", "Revenue opportunities"], ["people", "Decision makers"], ["solution", "Solution"], ["evidence", "Evidence and sources"]] as const;
+const TABS = [["", "Overview"], ["research", "Business research"], ["competitors", "Competitors"], ["leakage", "Revenue opportunities"], ["people", "Decision makers"], ["solution", "Solution"], ["outreach", "Outreach"], ["evidence", "Evidence and sources"]] as const;
 const busy = (b: BusinessDetail, type: string) => b.jobs.some((j) => j.type === type && (j.status === "QUEUED" || j.status === "RUNNING"));
 
 function useResearch(b: BusinessDetail) {
@@ -102,7 +104,12 @@ function CompetitorsTab({ b }: P) {
 
 function PeopleTab({ b }: P) {
   const [adding, setAdding] = useState(false);
-  return <Panel><PanelHead title="Decision makers" note={b.recommendation ? `Best first contact: ${b.recommendation.relevantRole.toLowerCase()}. ${b.recommendation.roleReason}` : "Public, professional details only."}><Button small icon={Plus} onClick={() => setAdding(true)}>Add person</Button></PanelHead>{b.decisionMakers.length ? <div className="divide-y divide-line border-t border-line">{b.decisionMakers.map((d) => <PersonCard key={d.id} d={d} />)}</div> : <Empty title="Nobody identified yet">Start with the company's team page or a professional profile you can link to.</Empty>}{adding && <PersonForm businessId={b.id} onClose={() => setAdding(false)} />}</Panel>;
+  const toast = useToast();
+  const { data: sources } = useSources();
+  const hunter = sources?.find((s) => s.key === "HUNTER")?.state === "READY";
+  const find = useWrite(() => api<{ found: number }>(`/businesses/${b.id}/people/find`, { method: "POST" }), { onSuccess: (r) => toast(r.found ? `${plural(r.found, "contact")} found. Confirm each one before you write.` : "Hunter has no published senior contacts for this company.") });
+  const linkedIn = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${b.name} ${b.recommendation?.relevantRole ?? "founder"}`)}`;
+  return <Panel><PanelHead title="Decision makers" note={b.recommendation ? `Best first contact: ${b.recommendation.relevantRole.toLowerCase()}. ${b.recommendation.roleReason}` : "Public, professional details only."}><SourceLink url={linkedIn}>Search LinkedIn</SourceLink>{hunter && b.website && <Button small icon={Search} busy={find.isPending} title="Uses Hunter credits" onClick={() => find.mutate()}>Find contacts</Button>}<Button small icon={Plus} onClick={() => setAdding(true)}>Add person</Button></PanelHead>{b.decisionMakers.length ? <div className="divide-y divide-line border-t border-line">{b.decisionMakers.map((d) => <PersonCard key={d.id} d={d} />)}</div> : <Empty title="Nobody identified yet">Start with the company's team page or a professional profile you can link to.</Empty>}{adding && <PersonForm businessId={b.id} onClose={() => setAdding(false)} />}</Panel>;
 }
 
 function EvidenceTab({ b }: P) {
@@ -145,7 +152,7 @@ export default function Business() {
       <div className="w-full sm:w-72"><div className="flex items-baseline justify-between"><span className="text-[2.75rem] leading-none font-medium tracking-[-0.04em]">{b.score}</span><span className="text-sm text-soft">{BAND_LABEL[b.band]}</span></div><ScoreStrip components={b.components} className="mt-3 h-2.5" /><p className="mt-2 text-sm text-muted">Evidence score out of 100, in eight parts. {b.lastResearchedAt ? `Researched ${ago(b.lastResearchedAt)}.` : "Not researched yet."}</p></div>
     </header>
     <nav aria-label="Research sections" className="mt-7 mb-5 flex gap-6 overflow-x-auto border-b border-line [scrollbar-width:none]">{TABS.map(([k, l]) => <NavLink key={k} to={`/opportunities/${b.id}${k && `/${k}`}`} end className={({ isActive }) => cx("relative shrink-0 pb-3 text-sm transition-colors", isActive ? "font-medium text-ink" : "text-muted hover:text-ink")}>{({ isActive }) => <>{l}{!!counts[k] && <span className="figures ml-1.5 text-muted">{counts[k]}</span>}{isActive && <motion.span layoutId="tab" className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" transition={{ duration: 0.18 }} />}</>}</NavLink>)}</nav>
-    {tab === "research" ? <ResearchTab b={b} /> : tab === "competitors" ? <CompetitorsTab b={b} /> : tab === "people" ? <PeopleTab b={b} /> : tab === "evidence" ? <EvidenceTab b={b} />
+    {tab === "research" ? <ResearchTab b={b} /> : tab === "competitors" ? <CompetitorsTab b={b} /> : tab === "people" ? <PeopleTab b={b} /> : tab === "evidence" ? <EvidenceTab b={b} /> : tab === "outreach" ? <Outreach b={b} />
       : tab === "leakage" ? <Panel>{b.findings.length ? <><PanelHead title="Revenue opportunities" note={`${plural(b.findings.length, "finding")}, strongest first. Validate each one before you use it in outreach.`} /><div className="divide-y divide-line border-t border-line">{b.findings.map((f) => <FindingCard key={f.id} f={f} />)}</div></> : b.lastResearchedAt ? <Empty title="No problems found">None of the rules matched the pages that were read.</Empty> : <ResearchPrompt b={b} title="No findings yet" />}</Panel>
       : tab === "solution" ? <Panel>{b.recommendation ? <><PanelHead title="Solution recommendation" /><div className="px-5 pb-6"><Recommendation r={b.recommendation} /></div></> : <ResearchPrompt b={b} title="No recommendation yet" />}</Panel>
       : <OverviewTab b={b} />}

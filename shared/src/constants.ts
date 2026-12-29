@@ -44,7 +44,7 @@ export const PIPELINE_STATUS_LABEL: Record<PipelineStatus, string> = {
 
 export const SOURCE_KEYS = [
   "GOOGLE_PLACES", "OPENSTREETMAP", "WEB_SEARCH", "REDDIT", "PUBLIC_FORUMS",
-  "STARTUP_COMMUNITIES", "LINKEDIN", "JUSTDIAL", "COMPANY_WEBSITE", "MANUAL",
+  "STARTUP_COMMUNITIES", "APOLLO", "HUNTER", "LINKEDIN", "JUSTDIAL", "COMPANY_WEBSITE", "MANUAL",
 ] as const;
 export type SourceKey = (typeof SOURCE_KEYS)[number];
 export const SOURCE_LABEL: Record<SourceKey, string> = {
@@ -54,6 +54,8 @@ export const SOURCE_LABEL: Record<SourceKey, string> = {
   REDDIT: "Reddit",
   PUBLIC_FORUMS: "Public forums",
   STARTUP_COMMUNITIES: "Hacker News",
+  APOLLO: "Apollo",
+  HUNTER: "Hunter",
   LINKEDIN: "LinkedIn",
   JUSTDIAL: "Justdial",
   COMPANY_WEBSITE: "Company website",

@@ -40,6 +40,7 @@ export function buildRoutes() {
   r.post("/businesses/:id/competitors", biz.addCompetitor);
   r.delete("/competitors/:id", biz.removeCompetitor);
   r.post("/businesses/:id/people", insights.addPerson);
+  r.post("/businesses/:id/people/find", jobLimit, insights.findPeople);
 
   r.get("/comparisons", insights.comparisons);
   r.get("/findings", insights.findings);
