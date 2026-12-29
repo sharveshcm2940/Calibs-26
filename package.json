@@ -1,0 +1,31 @@
+{
+  "name": "onesash-intelligence",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,worker,web -c gray,yellow,cyan \"npm run dev -w server\" \"npm run worker:dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w server && npm run build -w client",
+    "start": "npm run start -w server",
+    "worker": "npm run worker -w server",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
+    "test": "npm run test -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:deploy": "npm run db:deploy -w server",
+    "user:create": "npm run user:create -w server --",
+    "demo:load": "npm run demo:load -w server",
+    "demo:clear": "npm run demo:clear -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "5.9"
+  }
+}
