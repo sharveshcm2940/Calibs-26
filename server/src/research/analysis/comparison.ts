@@ -1,10 +1,11 @@
 import type { CellRating, ComparisonResult, ServiceKey, WebsiteSnapshot } from "@onesash/shared";
+import { andList } from "../../lib/text";
 
 type Cell = { rating: CellRating; observed: string };
 interface Criterion { key: string; label: string; service: ServiceKey; improvement: string; absence?: boolean; read: (s: WebsiteSnapshot) => Cell }
 
 const cell = (rating: CellRating, observed: string): Cell => ({ rating, observed });
-const grade = (hits: string[], gaps: string[]): Cell => cell(gaps.length === 0 ? "strong" : hits.length ? "partial" : "absent", [hits.length ? `Has ${hits.join(", ")}.` : "", gaps.length ? `Missing ${gaps.join(", ")}.` : ""].filter(Boolean).join(" "));
+const grade = (hits: string[], gaps: string[]): Cell => cell(gaps.length === 0 ? "strong" : hits.length ? "partial" : "absent", [hits.length ? `Has ${andList(hits)}.` : "", gaps.length ? `Missing ${andList(gaps)}.` : ""].filter(Boolean).join(" "));
 const split = (items: [string, unknown][]) => grade(items.filter(([, ok]) => ok).map(([l]) => l), items.filter(([, ok]) => !ok).map(([l]) => l));
 
 export const CRITERIA: Criterion[] = [
@@ -15,7 +16,7 @@ export const CRITERIA: Criterion[] = [
   { key: "enquiry", label: "Enquiry experience", service: "WEBSITE", absence: true, improvement: "Add a short enquiry form and tappable contact options.", read: (s) => split([["an enquiry form", s.enquiryFormUrl], ["direct contact links", s.phoneLinks || s.whatsapp || s.emails.length]]) },
   { key: "selfservice", label: "Booking and self-service", service: "AUTOMATION", absence: true, improvement: "Offer online booking, quote requests or a customer area.", read: (s) => {
     const hits = [s.bookingUrl && "online booking", s.quoteUrl && "quote requests", s.portalUrl && "a customer login", s.chatWidget && `${s.chatWidget} chat`].filter(Boolean) as string[];
-    return hits.length ? cell(hits.length > 1 ? "strong" : "partial", `Has ${hits.join(", ")}.`) : cell("absent", "No booking, quote, login or chat option found.");
+    return hits.length ? cell(hits.length > 1 ? "strong" : "partial", `Has ${andList(hits)}.`) : cell("absent", "No booking, quote, login or chat option found.");
   } },
   { key: "services", label: "Visible services", service: "WEBSITE", absence: true, improvement: "Give each service its own page with proof and an enquiry action.", read: (s) => s.services.length ? cell(s.services.length >= 4 ? "strong" : "partial", s.services.slice(0, 4).join("; ") + ".") : cell("unknown", "No service headings could be read.") },
   { key: "technology", label: "Technology", service: "WEBSITE", improvement: "", read: (s) => s.technologies.length ? cell("unknown", s.technologies.join(", ") + ".") : cell("unknown", "No known platform recognised.") },
@@ -45,7 +46,9 @@ export function compareSubjects(subjects: Subject[]): ComparisonResult {
     const names = (xs: typeof cells) => xs.map((x) => subjects.find((s) => s.id === x.subjectId)!.name).join(" and ");
     const better = rivals.filter((r) => RANK[r.rating] > RANK[mine.rating]);
     const worse = rivals.filter((r) => RANK[r.rating] < RANK[mine.rating]);
-    if (better.length) assessments.push({ type: "GAP", title: `${c.label} is behind ${names(better)}`, detail: `${prospect.name}: ${mine.observed} ${names(better.slice(0, 1))}: ${better[0]!.observed}`, improvement: c.improvement, service: c.service });
+    // When part of it exists, name only what is absent.
+    const missing = mine.rating === "partial" ? mine.observed.match(/Missing (.+)\.$/)?.[1]?.replace("working links", "fixes for broken links") : null;
+    if (better.length) assessments.push({ type: "GAP", title: `${c.label} is behind ${names(better)}`, detail: `${prospect.name}: ${mine.observed} ${names(better.slice(0, 1))}: ${better[0]!.observed}`, improvement: missing ? `Add ${missing}.` : c.improvement, service: c.service });
     else if (worse.length === rivals.length) assessments.push({ type: "ADVANTAGE", title: `${c.label} is ahead of ${names(worse)}`, detail: `${prospect.name}: ${mine.observed}`, improvement: null, service: null });
   }
   return { subjects: subjects.map(({ snapshot: _s, ...rest }) => rest), criteria, assessments };

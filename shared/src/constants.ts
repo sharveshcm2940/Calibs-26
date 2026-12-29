@@ -6,6 +6,8 @@ export const SERVICE_LABEL: Record<ServiceKey, string> = {
   SEO: "Search engine optimisation",
   SAAS: "SaaS product development",
 };
+/** For use inside a sentence. */
+export const SERVICE_PHRASE: Record<ServiceKey, string> = { WEBSITE: "website development", AUTOMATION: "business automation", SEO: "search engine optimisation", SAAS: "SaaS product development" };
 export const SERVICE_SHORT: Record<ServiceKey, string> = { WEBSITE: "Website", AUTOMATION: "Automation", SEO: "SEO", SAAS: "SaaS" };
 
 export const OPPORTUNITY_TYPES = ["EXISTING_DEMAND", "POTENTIAL_DEMAND", "GROWTH_SIGNAL"] as const;

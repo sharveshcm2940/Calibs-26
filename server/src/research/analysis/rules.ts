@@ -1,4 +1,5 @@
 import type { Level, ServiceKey, WebsiteSnapshot } from "@onesash/shared";
+import { andList } from "../../lib/text";
 
 export interface FindingDraft {
   ruleKey: string; category: string; service: ServiceKey; observation: string; evidence: { key: string; statement: string; url: string }[];
@@ -112,8 +113,8 @@ export const RULES: Rule[] = [
   {
     key: "weak-metadata", category: "Search fundamentals", service: "SEO",
     test: (s) => {
-      const gaps = [!s.title && "a page title", s.title && s.title.length < 15 && "a descriptive title", !s.description && "a meta description", s.h1.length === 0 && !s.clientRendered && "a main heading"].filter(Boolean);
-      return gaps.length ? { observation: `The homepage is missing ${gaps.join(", ")}.`, confidence: "HIGH", severity: gaps.length > 1 ? "HIGH" : "MEDIUM" } : null;
+      const gaps = [!s.title && "a page title", s.title && s.title.length < 15 && "a descriptive title", !s.description && "a meta description", s.h1.length === 0 && !s.clientRendered && "a main heading"].filter(Boolean) as string[];
+      return gaps.length ? { observation: `The homepage is missing ${andList(gaps)}.`, confidence: "HIGH", severity: gaps.length > 1 ? "HIGH" : "MEDIUM" } : null;
     },
     problem: "Search engines get a weak description of what the business does.",
     impact: "Potential opportunity: search listings may be less relevant and less clicked.",

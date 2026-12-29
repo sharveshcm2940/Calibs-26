@@ -1,4 +1,4 @@
-import { SERVICE_LABEL, type Level, type RecommendationDto, type ServiceKey } from "@onesash/shared";
+import { SERVICE_PHRASE, type Level, type RecommendationDto, type ServiceKey } from "@onesash/shared";
 import { ROLE_FOR_SERVICE } from "./relevance";
 
 const W: Record<Level, number> = { LOW: 1, MEDIUM: 2, HIGH: 3 };
@@ -55,7 +55,7 @@ export function matchSolution(input: MatchInput): RecommendationDraft | null {
     relevantRole: role.label,
     roleReason: role.reason,
     outreachAngle: stated
-      ? `Reply to the request itself. Offer one relevant example of ${SERVICE_LABEL[primary]} work and ask a question about scope.`
+      ? `Reply to the request itself. Offer one relevant example of ${SERVICE_PHRASE[primary]} work and ask a question about scope.`
       : `Open with one thing you saw: “${lead!.observation}” Ask how the team handles this today, then suggest: ${lead!.improvement}`,
     nextAction: !stated && !validated && lead!.confidence !== "HIGH"
       ? "Check the leading finding by visiting the site yourself, then mark it as validated."

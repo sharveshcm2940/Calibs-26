@@ -79,7 +79,7 @@ export async function fetchPublic(input: string, opts: { method?: "GET" | "HEAD"
       continue;
     }
     const ms = Math.round(performance.now() - started);
-    const body = opts.method === "HEAD" ? "" : await readLimited(res, opts.maxBytes ?? 2_500_000);
+    const body = opts.method === "HEAD" ? "" : await readLimited(res, opts.maxBytes ?? 1_500_000);
     return { url: url.href, status: res.status, contentType: res.headers.get("content-type") ?? "", body, ms };
   }
   throw new PermanentError("Too many redirects.");

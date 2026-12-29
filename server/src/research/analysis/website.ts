@@ -44,7 +44,34 @@ export const isPersonName = (s: string) => s.length < 50 && NAME.test(s) && !NOT
 type Links = { text: string; url: URL }[];
 export interface ParsedPage { $: cheerio.CheerioAPI; url: URL; html: string; links: Links; text: string }
 
+const VOID_OR_IMPLIED = new Set("area base br col embed hr img input link meta param source track wbr p li dt dd tr td th thead tbody tfoot option optgroup colgroup rp rt html head body".split(" "));
+const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
+/** Extremely nested markup makes the HTML libraries very slow, so it is refused before parsing. Reads the text once. */
+export function isTooNested(html: string, limit = 400) {
+  const lower = html.toLowerCase();
+  const tag = /<(\/?)([a-z][a-z0-9-]*)([^>]*)/g;
+  let depth = 0;
+  let svg = 0;
+  for (let m = tag.exec(lower); m; m = tag.exec(lower)) {
+    const [, closing, name, rest] = m as unknown as [string, string, string, string];
+    if (VOID_OR_IMPLIED.has(name)) continue;
+    if (!closing && RAW_TEXT.has(name) && !svg) {
+      const end = lower.indexOf(`</${name}`, tag.lastIndex);
+      if (end < 0) return false;
+      tag.lastIndex = end + name.length + 2;
+      continue;
+    }
+    // "/>" closes an element only inside SVG. HTML ignores it.
+    if (!closing && svg && rest.endsWith("/")) continue;
+    if (name === "svg") svg = Math.max(0, svg + (closing ? -1 : 1));
+    depth = Math.max(0, depth + (closing ? -1 : 1));
+    if (depth > limit) return true;
+  }
+  return false;
+}
+
 export function parsePage(html: string, pageUrl: string): ParsedPage {
+  if (isTooNested(html)) throw new PermanentError("The page markup is nested too deeply to read safely.");
   const $ = cheerio.load(html);
   const base = new URL($("base[href]").attr("href") || pageUrl, pageUrl);
   const links: Links = [];

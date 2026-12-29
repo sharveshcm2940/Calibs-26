@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-sunken: #faf9f6;
+  --color-ink: #242521;
+  --color-muted: #77776f;
+  --color-soft: #55564f;
+  --color-line: #e8e6df;
+  --color-line-strong: #d6d3c9;
+  --color-accent: #a66b4f;
+  --color-accent-deep: #8a553c;
+  --color-accent-wash: #f7efe8;
+  --color-good: #3f6b4f;
+  --color-good-wash: #eaf1ec;
+  --color-warn: #8a6420;
+  --color-warn-wash: #f7f0df;
+  --color-bad: #9b4238;
+  --color-bad-wash: #f7e9e6;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.1875rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+}
+
+@layer base {
+  html { font-size: 16px; }
+  @media (width >= 64rem) { html { scrollbar-gutter: stable; } }
+  body { @apply bg-canvas font-sans text-base text-ink antialiased; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3 { text-wrap: balance; @apply font-medium tracking-[-0.012em]; }
+  button:not(:disabled), [role="button"], select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  ::selection { background: #ecd9ce; }
+  dialog { margin: auto; }
+  dialog::backdrop { background: rgb(36 37 33 / 0.32); }
+}
+@utility figures { font-variant-numeric: tabular-nums; }
+@utility scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

@@ -9,7 +9,7 @@ import { matchSolution, type MatchFinding } from "../src/research/analysis/match
 import { relevanceOf } from "../src/research/analysis/relevance";
 import { detectFindings } from "../src/research/analysis/rules";
 import { scoreOpportunity, type ScoreInput } from "../src/research/analysis/scoring";
-import { analysePages, isPersonName, isRole, parsePage } from "../src/research/analysis/website";
+import { analysePages, isPersonName, isRole, isTooNested, parsePage } from "../src/research/analysis/website";
 import { classifyText } from "../src/research/providers/deterministic";
 import { checkEmail, isValidEmail } from "../src/research/verification/email";
 
@@ -74,6 +74,20 @@ describe("website analysis", () => {
   });
   it("never states a financial loss", () => {
     for (const f of detectFindings({ industry: "Construction", snapshot: analyse(`<body><p>${words}</p></body>`) })) expect(`${f.problem} ${f.impact}`).not.toMatch(/₹|\$|\blosing\b|\d+%/);
+  });
+  it("refuses markup nested deeply enough to stall the parser", () => {
+    const started = performance.now();
+    expect(() => parsePage("<div>".repeat(200_000), "https://a.example/")).toThrow(/nested too deeply/);
+    expect(() => parsePage("<svg/><path>".repeat(100_000), "https://a.example/")).toThrow(/nested too deeply/);
+    expect(isTooNested("<script>".repeat(150_000))).toBe(false);
+    expect(isTooNested("<svg><path/><g></g></svg>".repeat(5000))).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(() => parsePage("<ul>" + "<li>item<p>text".repeat(5000) + "</ul>", "https://a.example/")).not.toThrow();
+  });
+  it("stays quick on a very wide page", () => {
+    const started = performance.now();
+    analyse(`<body>${"<div><a href='/x'>Our products</a><p>CEO</p></div>".repeat(25_000)}</body>`);
+    expect(performance.now() - started).toBeLessThan(6000);
   });
   it("recognises roles and names conservatively", () => {
     for (const r of ["Founder", "Co-Founder & CEO", "Managing Director", "Head of Marketing", "CTO"]) expect(isRole(r), r).toBe(true);

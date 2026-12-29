@@ -1,4 +1,4 @@
-import { bandFor, SCORE_COMPONENTS, SERVICE_LABEL, type CompanySize, type Level, type ScoreComponentKey, type ScoreDto, type ServiceKey } from "@onesash/shared";
+import { bandFor, SCORE_COMPONENTS, SERVICE_PHRASE, type CompanySize, type Level, type ScoreComponentKey, type ScoreDto, type ServiceKey } from "@onesash/shared";
 import { MATERIAL_WEIGHT, serviceWeights, type MatchFinding } from "./matching";
 import { relevanceOf } from "./relevance";
 
@@ -48,7 +48,7 @@ export function scoreOpportunity(i: ScoreInput): Omit<ScoreDto, "createdAt"> {
     serviceFit: (() => {
       if (!i.primaryService) return { points: 0, reasons: ["No service has been matched yet."] };
       const pts = topWeight >= 30 ? 15 : topWeight >= 18 ? 13 : topWeight >= 12 ? 11 : topWeight >= 6 ? 8 : 4;
-      return { points: pts, reasons: [`Evidence weight for ${SERVICE_LABEL[i.primaryService]} is ${Math.round(topWeight)}.`] };
+      return { points: pts, reasons: [`Evidence weight for ${SERVICE_PHRASE[i.primaryService]} is ${Math.round(topWeight)}.`] };
     })(),
     decisionMaker: (() => {
       const confirmed = i.decisionMakers.filter((d) => d.isConfirmed);
